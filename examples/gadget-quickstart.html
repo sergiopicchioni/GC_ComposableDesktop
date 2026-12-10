@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Genesys Composable Desktop - Copilot Quickstart</title>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        margin: 20px;
+        background: #f8fafc;
+        color: #1e293b;
+      }
+      .config-banner {
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 14px 18px;
+        margin-bottom: 20px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      }
+      .config-banner h3 {
+        margin: 0 0 10px 0;
+        font-size: 15px;
+        color: #0f172a;
+      }
+      .config-grid {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .config-grid label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #475569;
+      }
+      .config-grid input, .config-grid select {
+        padding: 6px 8px;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        font-size: 12px;
+      }
+      .status-tag {
+        display: inline-block;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 600;
+        background: #e2e8f0;
+        color: #475569;
+      }
+      .status-tag.ok {
+        background: #dcfce7;
+        color: #166534;
+      }
+      iframe {
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: white;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>Genesys Composable Desktop - Gadget Quickstart (Copilot)</h2>
+
+    <!-- Config Bar for Quick Testing -->
+    <div class="config-banner">
+      <h3>Parametri di Configurazione Live</h3>
+      <div class="config-grid">
+        <div>
+          <label>Regione: </label>
+          <select id="regionSelect">
+            <option value="mypurecloud.ie" selected>mypurecloud.ie (EMEA)</option>
+            <option value="mypurecloud.com">mypurecloud.com (US)</option>
+            <option value="mypurecloud.de">mypurecloud.de (Frankfurt)</option>
+          </select>
+        </div>
+        <div>
+          <label>Component ID: </label>
+          <input type="text" id="cfgComponentId" value="demo-quickstart-01" style="width: 160px;" />
+        </div>
+        <div>
+          <label>Interaction ID: </label>
+          <input type="text" id="cfgInteractionId" value="c4154c34-9e65-4e7e-a7e6-fa96da48284b" style="width: 280px;" />
+        </div>
+        <div>
+          <span id="quickStatus" class="status-tag">Inizializzazione...</span>
+        </div>
+        <div>
+          <button onclick="reloadWithConfig()" style="padding: 6px 12px; cursor: pointer;">Ricarica con Parametri</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Broker (nascosto in background) -->
+    <iframe
+      id="broker"
+      src="https://apps.mypurecloud.ie/crm-embeddable-desktop/index.html"
+      style="display: none"
+    ></iframe>
+
+    <!-- Componente Copilot -->
+    <iframe
+      id="component"
+      src="https://apps.mypurecloud.ie/crm-embeddable-desktop/component.html#/copilot?size=small&scope=default"
+      width="100%"
+      height="550"
+    ></iframe>
+
+    <script>
+      // ============================================================
+      // CONFIGURATION - Lettura dinamica con fallback
+      // ============================================================
+      let COMPONENT_ID = document.getElementById("cfgComponentId").value;
+      const COMPONENT_NAME = "GENESYS_CLOUD_COMPOSABLE_DESKTOP";
+      let INTERACTION_ID = document.getElementById("cfgInteractionId").value;
+      let REGION = document.getElementById("regionSelect").value;
+      // ============================================================
+
+      let broker;
+      let isRegistered = false;
+
+      function reloadWithConfig() {
+        REGION = document.getElementById("regionSelect").value;
+        COMPONENT_ID = document.getElementById("cfgComponentId").value;
+        INTERACTION_ID = document.getElementById("cfgInteractionId").value;
+        isRegistered = false;
+
+        document.getElementById("broker").src = `https://apps.${REGION}/crm-embeddable-desktop/index.html`;
+        document.getElementById("component").src = `https://apps.${REGION}/crm-embeddable-desktop/component.html#/copilot?size=small&scope=default`;
+        document.getElementById("quickStatus").className = "status-tag";
+        document.getElementById("quickStatus").innerText = "Ricaricato...";
+        setTimeout(getStatus, 1000);
+      }
+
+      window.addEventListener("DOMContentLoaded", () => {
+        broker = document.getElementById("broker").contentWindow;
+        window.addEventListener("message", handleMessage);
+
+        setTimeout(getStatus, 800);
+      });
+
+      function handleMessage(event) {
+        let message = event.data;
+        if (typeof message === "string") {
+          try { message = JSON.parse(message); } catch (e) { return; }
+        }
+        if (!message || typeof message !== "object") return;
+        const { type, data } = message;
+
+        if (!type?.startsWith("Genesys.ComposableDesktop")) return;
+
+        switch (type) {
+          case "Genesys.ComposableDesktop.REGISTRATION_RESPONSE":
+            console.log("[DEMO] Component registered successfully", data);
+            isRegistered = true;
+            document.getElementById("quickStatus").className = "status-tag ok";
+            document.getElementById("quickStatus").innerText = "Registrato con successo";
+            break;
+
+          case "Genesys.ComposableDesktop.STATUS_UPDATE":
+            console.log("[DEMO] Status update received", data);
+
+            if (data.contextId === "handshake" || data.contextId === "initial") {
+              register();
+              console.log("[DEMO] Registration request sent after handshake");
+              return;
+            }
+
+            if (isRegistered && data.authenticated) {
+              setInteraction();
+              console.log("[DEMO] Set interaction sent after handshake");
+            }
+            break;
+        }
+      }
+
+      function getStatus() {
+        if (!validateConfig()) return;
+
+        broker.postMessage(
+          {
+            type: "Genesys.ComposableDesktop.GET_STATUS",
+            data: {
+              componentId: COMPONENT_ID,
+              contextId: "handshake",
+            },
+          },
+          "*"
+        );
+      }
+
+      function register() {
+        if (!validateConfig()) return;
+
+        broker.postMessage(
+          {
+            type: "Genesys.ComposableDesktop.REGISTRATION_REQUEST",
+            data: {
+              componentId: COMPONENT_ID,
+              name: COMPONENT_NAME,
+            },
+          },
+          "*"
+        );
+      }
+
+      function setInteraction() {
+        if (!validateConfig()) return;
+
+        broker.postMessage(
+          {
+            type: "Genesys.ComposableDesktop.SET_INTERACTION",
+            data: {
+              componentId: COMPONENT_ID,
+              scope: "default",
+              interactionId: INTERACTION_ID,
+            },
+          },
+          "*"
+        );
+      }
+
+      function validateConfig() {
+        const missing = [];
+        if (!COMPONENT_ID) missing.push("COMPONENT_ID");
+        if (!COMPONENT_NAME) missing.push("COMPONENT_NAME");
+        if (!INTERACTION_ID) missing.push("INTERACTION_ID");
+
+        if (missing.length > 0) {
+          console.warn(`[DEMO] ⚠️  Please configure: ${missing.join(", ")}`);
+          return false;
+        }
+        return true;
+      }
+    </script>
+  </body>
+</html>

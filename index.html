@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Genesys Cloud - Composable Desktop Simulator</title>
+  <link rel="stylesheet" href="./composable-desktop.css" />
+  <script src="./composable-desktop.js" defer></script>
+</head>
+<body>
+
+  <!-- TOP NAVBAR -->
+  <header class="top-navbar">
+    <div class="brand-section">
+      <div class="brand-icon">GC</div>
+      <div class="brand-info">
+        <h1>
+          Genesys Cloud Composable Desktop
+          <span class="badge-version">SDK v1.0</span>
+        </h1>
+        <p>Simulatore CRM &amp; Micro-Frontends Modulari (Copilot, Scripter, ACW)</p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <!-- Selettore Regione Genesys Cloud -->
+      <div class="region-selector-wrapper">
+        <label for="regionSelect">Regione GC:</label>
+        <select id="regionSelect">
+          <option value="mypurecloud.ie" selected>EMEA (Ireland) - mypurecloud.ie</option>
+          <option value="mypurecloud.de">EMEA (Frankfurt) - mypurecloud.de</option>
+          <option value="mypurecloud.co.uk">EMEA (London) - mypurecloud.co.uk</option>
+          <option value="mypurecloud.com">US East (Virginia) - mypurecloud.com</option>
+          <option value="usw2.pure.cloud">US West (Oregon) - usw2.pure.cloud</option>
+          <option value="cac1.pure.cloud">Canada - cac1.pure.cloud</option>
+          <option value="mypurecloud.jp">Asia (Tokyo) - mypurecloud.jp</option>
+          <option value="mypurecloud.com.au">Asia (Sydney) - mypurecloud.com.au</option>
+        </select>
+      </div>
+
+      <!-- Badge di Stato in Tempo Reale -->
+      <div class="status-badges-group">
+        <div class="status-pill status-online" id="agentPresencePill" title="Stato di Presenza Operativa dell'Agente">
+          <span class="status-dot"></span>
+          <span>Agente: <strong id="agentPresenceText">Disponibile (Available)</strong></span>
+        </div>
+
+        <div class="status-pill status-warning" id="brokerStatusPill" title="Stato dell'handshake con il Broker iframe">
+          <span class="status-dot"></span>
+          <span>Broker: <strong id="brokerStatusText">In attesa...</strong></span>
+        </div>
+
+        <div class="status-pill status-warning" id="authStatusPill" title="Stato autenticazione Genesys Cloud">
+          <span class="status-dot"></span>
+          <span>Auth: <strong id="authStatusText">In attesa...</strong></span>
+        </div>
+
+        <div class="status-pill status-warning" id="wsStatusPill" title="Stato connessione WebSocket Genesys">
+          <span class="status-dot"></span>
+          <span>WS: <strong id="wsStatusText">In attesa...</strong></span>
+        </div>
+
+        <div class="status-pill status-warning" id="regStatusPill" title="Registrazione del Componente">
+          <span class="status-dot"></span>
+          <span>Reg: <strong id="regStatusText">Non registrato</strong></span>
+        </div>
+
+        <!-- Pulsante Softphone PEF Integrato -->
+        <button id="btnToggleSoftphone" class="btn btn-primary btn-sm" title="Apri/Chiudi il Softphone WebRTC integrato per rispondere a chiamate reali">
+          📞 Softphone PEF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- DASHBOARD A 3 COLONNE (CONFIGURAZIONE, AZIONI & CRM, MONITOR LOGS) -->
+  <main class="main-dashboard">
+
+    <!-- COLONNA 1: CONFIGURAZIONE & BROKER -->
+    <section class="column-config">
+
+      <!-- Card Configurazione Parametri -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">⚙️ Configurazione Componente</h2>
+          <span class="card-badge">SDK Settings</span>
+        </div>
+
+        <div class="form-group">
+          <label for="componentIdInput">Component ID (Univoco):</label>
+          <div class="input-with-button">
+            <input type="text" id="componentIdInput" class="form-input" placeholder="es. my-component-001" />
+            <button id="btnGenComponentId" class="btn btn-secondary btn-sm" title="Genera nuovo ID casuale">Nuovo</button>
+          </div>
+          <div class="form-hint">ID univoco della tua integrazione host.</div>
+        </div>
+
+        <div class="form-group">
+          <label for="componentNameInput">Component Name:</label>
+          <input type="text" id="componentNameInput" class="form-input" value="GENESYS_CLOUD_COMPOSABLE_DESKTOP" />
+          <div class="form-hint">Nome registrato e autorizzato da Genesys Cloud per Composable Desktop.</div>
+        </div>
+
+        <div class="form-group">
+          <label for="interactionIdInput">Interaction ID di Test (Conversation GUID):</label>
+          <div class="input-with-button">
+            <input type="text" id="interactionIdInput" class="form-input" placeholder="GUID interazione attiva" />
+            <button id="btnGenInteractionId" class="btn btn-secondary btn-sm" title="Genera mock GUID">Mock</button>
+          </div>
+          <div class="form-hint">GUID dell'interazione da collegare ai gadget Copilot, Scripter o ACW.</div>
+        </div>
+
+        <div class="form-group">
+          <label for="localeSelect">Lingua Interfaccia (Locale):</label>
+          <select id="localeSelect" class="form-select">
+            <option value="it">Italiano (it)</option>
+            <option value="en">English (en)</option>
+            <option value="de">Deutsch (de)</option>
+            <option value="fr">Français (fr)</option>
+            <option value="es">Español (es)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="autoRegisterCheckbox" checked />
+            <span>Auto-registra al Broker handshake</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Card Controller Broker Genesys -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">📡 Broker Genesys Cloud</h2>
+          <button id="btnReloadBroker" class="btn btn-secondary btn-sm">Ricarica</button>
+        </div>
+
+        <p style="font-size: 12px; color: var(--neutral-600); margin-bottom: 10px;">
+          Il <strong>Broker</strong> gestisce l'autenticazione, la sessione WebSocket e coordina i messaggi postMessage verso i singoli gadget.
+        </p>
+
+        <div class="form-group">
+          <label for="brokerVisibilitySelect">Visualizzazione Broker:</label>
+          <select id="brokerVisibilitySelect" class="form-select">
+            <option value="mini" selected>Mini Toolbar (Debug raccomandato)</option>
+            <option value="hidden">Nascosto (Produzione: display: none)</option>
+            <option value="full">Finestra Completa (180px)</option>
+          </select>
+        </div>
+
+        <!-- Box Iframe Broker -->
+        <div id="brokerBox" class="broker-container-box">
+          <iframe
+            id="brokerIframe"
+            class="broker-iframe"
+            style="height: 60px;"
+            allow="camera *; microphone *; autoplay *; hid *"
+            src="about:blank">
+          </iframe>
+        </div>
+      </div>
+
+      <!-- Card Link Esempi Originali -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">📂 Esempi Standalone Originali</h2>
+        </div>
+        <p style="font-size: 12px; color: var(--neutral-600); margin-bottom: 8px;">
+          I 3 file di riferimento ufficiali clonati dal repository GitHub:
+        </p>
+        <ul style="font-size: 12px; line-height: 1.8; padding-left: 20px;">
+          <li><a href="./examples/gadget-quickstart.html" target="_blank" style="color: var(--primary); font-weight: 600;">gadget-quickstart.html</a> - Embed essenziale di Copilot</li>
+          <li><a href="./examples/interactive-demo.html" target="_blank" style="color: var(--primary); font-weight: 600;">interactive-demo.html</a> - Test comandi passo-passo</li>
+          <li><a href="./examples/scope-demo.html" target="_blank" style="color: var(--primary); font-weight: 600;">scope-demo.html</a> - Gestione multi-scope (Default, Scope-1, Scope-2)</li>
+        </ul>
+      </div>
+
+    </section>
+
+    <!-- COLONNA 2: COMANDI SDK & SIMULAZIONE CRM -->
+    <section class="column-actions">
+
+      <!-- Card Comandi Lifecycle SDK -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">⚡ Azioni Composable Desktop SDK</h2>
+          <span class="card-badge">PostMessage API</span>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;">
+          <div>
+            <button id="btnGetStatus" class="btn btn-secondary btn-block">
+              🔍 1. Invia GET_STATUS (Verifica Broker &amp; Auth)
+            </button>
+            <div class="form-hint">Richiede lo stato corrente del Broker, autenticazione e WebSocket.</div>
+          </div>
+
+          <div>
+            <button id="btnRegister" class="btn btn-primary btn-block">
+              📝 2. Invia REGISTRATION_REQUEST
+            </button>
+            <div class="form-hint">Registra il Component ID e Name presso il Broker.</div>
+          </div>
+
+          <div>
+            <button id="btnSetLocale" class="btn btn-secondary btn-block">
+              🌐 3. Invia SET_LOCALE
+            </button>
+            <div class="form-hint">Imposta la lingua del componente Copilot / Scripter.</div>
+          </div>
+        </div>
+
+        <hr style="border: none; border-top: 1px solid var(--neutral-200); margin: 12px 0;" />
+
+        <h3 style="font-size: 13px; font-weight: 700; color: var(--neutral-800); margin-bottom: 8px;">
+          Routing Interazione su Ambito (Scope):
+        </h3>
+
+        <div class="btn-group" style="display: flex; flex-direction: column; gap: 6px;">
+          <button id="btnSendDefaultScope" class="btn btn-success btn-block">
+            🎯 Invia a Scope "default" (Copilot)
+          </button>
+          <button id="btnSendScope1" class="btn btn-secondary btn-block" style="border-left: 4px solid #0284c7;">
+            📜 Invia a Embedded "scope-1" (Scripter)
+          </button>
+          <button id="btnSendScope2" class="btn btn-secondary btn-block" style="border-left: 4px solid #7c3aed;">
+            📋 Invia a Embedded "scope-2" (ACW)
+          </button>
+          <button id="btnBroadcastInteraction" class="btn btn-warning btn-block">
+            📢 Broadcast Interazione (Tutti gli Scope)
+          </button>
+        </div>
+      </div>
+
+      <!-- Card Stato Agente & Presenza -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">👤 Stato Agente (Presence &amp; Routing)</h2>
+          <span class="card-badge" id="agentBadgeMode">Presence Control</span>
+        </div>
+
+        <p style="font-size: 12px; color: var(--neutral-600); margin-bottom: 10px;">
+          Visualizza e modifica la disponibilità dell'agente Genesys Cloud (come nel progetto PEF con <code>User.updateStatus</code> e tramite Platform API).
+        </p>
+
+        <div class="form-group">
+          <label for="agentPresenceSelect">Seleziona Stato Agente:</label>
+          <select id="agentPresenceSelect" class="form-select">
+            <option value="AVAILABLE" selected>🟢 Disponibile (Available)</option>
+            <option value="ON_QUEUE">🔵 In Coda (On Queue - Ricezione Attiva)</option>
+            <option value="BUSY">🔴 Occupato (Busy)</option>
+            <option value="BREAK">🟡 In Pausa (Break)</option>
+            <option value="MEAL">🍽️ Pausa Pranzo (Meal)</option>
+            <option value="AWAY">⏳ Assente (Away)</option>
+            <option value="OFFLINE">⚪ Disconnesso (Offline)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="agentAuthTokenInput">Token OAuth / Bearer (Opzionale per chiamate REST API live):</label>
+          <input type="password" id="agentAuthTokenInput" class="form-input" placeholder="Incolla Bearer token per sincronizzazione API reale..." />
+        </div>
+
+        <div style="display: flex; gap: 8px;">
+          <button id="btnUpdateAgentStatus" class="btn btn-primary" style="flex: 1;">
+            Aggiorna Stato Agente
+          </button>
+          <button id="btnGetAgentPresence" class="btn btn-secondary btn-sm" title="Interroga presenza attuale">
+            Verifica API
+          </button>
+        </div>
+      </div>
+
+      <!-- Card Simulatore CRM Host -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">💼 Simulazione Host CRM (Asystel CRM)</h2>
+          <span class="card-badge">Demo Flow</span>
+        </div>
+
+        <p style="font-size: 12px; color: var(--neutral-600); margin-bottom: 10px;">
+          Simula l'arrivo di una chiamata nel tuo CRM con screen-pop automatico verso i gadget Composable:
+        </p>
+
+        <!-- Preview Scheda Contatto CRM -->
+        <div class="crm-preview-card">
+          <div class="crm-row">
+            <span class="crm-label">Stato Interazione:</span>
+            <span class="crm-value" id="crmCallStatus" style="color: var(--neutral-500);">In attesa chiamata</span>
+          </div>
+          <div class="crm-row">
+            <span class="crm-label">Cliente:</span>
+            <span class="crm-value" id="crmCallerName">Nessun contatto attivo</span>
+          </div>
+          <div class="crm-row">
+            <span class="crm-label">Numero:</span>
+            <span class="crm-value" id="crmCallerNumber">-</span>
+          </div>
+          <div class="crm-row">
+            <span class="crm-label">Coda Genesys:</span>
+            <span class="crm-value" id="crmQueueName">-</span>
+          </div>
+          <div class="crm-row">
+            <span class="crm-label">Interaction GUID:</span>
+            <span class="crm-value" id="crmInteractionId" style="font-size: 10px;">-</span>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 8px;">
+          <button id="btnSimulateIncomingCall" class="btn btn-success" style="flex: 1;">
+            📞 Simula Chiamata in Entrata
+          </button>
+          <button id="btnSimulateWrapUp" class="btn btn-warning" style="flex: 1;">
+            🛑 Termina Chiamata (ACW)
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- COLONNA 3: MONITOR EVENTI & LIVE LOG TERMINAL -->
+    <section class="column-logs">
+
+      <div class="card logs-console-card">
+        <div class="card-header">
+          <h2 class="card-title">📟 Console Eventi Composable Desktop</h2>
+          <div style="display: flex; gap: 6px;">
+            <button id="btnCopyLogs" class="btn btn-secondary btn-sm" title="Copia testo log">Copia</button>
+            <button id="btnClearLogs" class="btn btn-secondary btn-sm" title="Svuota terminale">Pulisci</button>
+          </div>
+        </div>
+
+        <div class="logs-toolbar">
+          <div class="logs-filter-group">
+            <button class="filter-btn active" data-filter="all">Tutti</button>
+            <button class="filter-btn" data-filter="in">In arrivo (IN)</button>
+            <button class="filter-btn" data-filter="out">In uscita (OUT)</button>
+            <button class="filter-btn" data-filter="err">Errori/Warn</button>
+          </div>
+
+          <label class="checkbox-label" style="font-size: 11px; margin-bottom: 0;">
+            <input type="checkbox" id="autoScrollCheckbox" checked />
+            <span>Autoscroll</span>
+          </label>
+        </div>
+
+        <!-- Terminale Log -->
+        <div id="logsTerminal" class="logs-terminal">
+          <!-- Popolato dinamicamente da composable-desktop.js -->
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- AREA GADGET COMPONIBILI (MICRO-FRONTENDS) -->
+  <section class="gadgets-section">
+    <div class="gadgets-header">
+      <div class="gadgets-title">
+        🧩 Gadget Composable Desktop Attivi
+      </div>
+      <div style="font-size: 12px; color: var(--neutral-500);">
+        Ciascun gadget viene renderizzato in un proprio micro-iframe indipendente e isolato.
+      </div>
+    </div>
+
+    <div class="gadgets-grid">
+
+      <!-- GADGET 1: COPILOT -->
+      <div class="gadget-card" id="gadgetCopilotCard">
+        <div class="gadget-card-header">
+          <div class="gadget-title-group">
+            <span class="gadget-title">🤖 Agent Copilot</span>
+            <span class="gadget-scope-badge scope-default">scope: default</span>
+          </div>
+          <div class="gadget-controls">
+            <button class="btn btn-secondary btn-sm btn-reload-gadget" data-target="gadgetCopilotIframe" title="Ricarica Copilot">🔄</button>
+          </div>
+        </div>
+        <div class="gadget-body">
+          <iframe
+            id="gadgetCopilotIframe"
+            class="gadget-iframe"
+            allow="camera *; microphone *; autoplay *; hid *"
+            src="about:blank">
+          </iframe>
+        </div>
+      </div>
+
+      <!-- GADGET 2: SCRIPTER -->
+      <div class="gadget-card" id="gadgetScripterCard">
+        <div class="gadget-card-header">
+          <div class="gadget-title-group">
+            <span class="gadget-title">📜 Agent Scripter</span>
+            <span class="gadget-scope-badge scope-embedded">scope: embedded (scope-1)</span>
+          </div>
+          <div class="gadget-controls">
+            <button class="btn btn-secondary btn-sm btn-reload-gadget" data-target="gadgetScripterIframe" title="Ricarica Scripter">🔄</button>
+          </div>
+        </div>
+        <div class="gadget-body">
+          <iframe
+            id="gadgetScripterIframe"
+            class="gadget-iframe"
+            allow="camera *; microphone *; autoplay *; hid *"
+            src="about:blank">
+          </iframe>
+        </div>
+      </div>
+
+      <!-- GADGET 3: ACW (AFTER CALL WORK) -->
+      <div class="gadget-card" id="gadgetAcwCard">
+        <div class="gadget-card-header">
+          <div class="gadget-title-group">
+            <span class="gadget-title">📋 After Call Work (ACW)</span>
+            <span class="gadget-scope-badge scope-embedded">scope: embedded (scope-2)</span>
+          </div>
+          <div class="gadget-controls">
+            <button class="btn btn-secondary btn-sm btn-reload-gadget" data-target="gadgetAcwIframe" title="Ricarica ACW">🔄</button>
+          </div>
+        </div>
+        <div class="gadget-body">
+          <iframe
+            id="gadgetAcwIframe"
+            class="gadget-iframe"
+            allow="camera *; microphone *; autoplay *; hid *"
+            src="about:blank">
+          </iframe>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- NOTE FOOTER -->
+  <footer class="footer-note">
+    Genesys Cloud Composable Desktop Integration Simulator &bull; Creato per la cartella di progetto <strong>COMPOSABLE_DESKTOP</strong> &bull; Ispirato all'architettura PEF
+  </footer>
+
+  <!-- FLOATING SOFTPHONE BAR (PEF Bridge) -->
+  <div id="floatingSoftphoneContainer" class="floating-softphone-box hidden">
+    <div class="floating-softphone-header" id="floatingSoftphoneHeader">
+      <span>📞 Softphone Genesys Cloud (PEF)</span>
+      <div style="display: flex; gap: 4px; align-items: center;">
+        <button id="btnMinimizeSoftphone" class="btn-icon" title="Minimizza">−</button>
+        <button id="btnCloseSoftphone" class="btn-icon" title="Chiudi">✕</button>
+      </div>
+    </div>
+    <div id="floatingSoftphoneBody" class="floating-softphone-body">
+      <iframe
+        id="softphoneIframe"
+        class="softphone-iframe"
+        allow="camera *; microphone *; autoplay *; hid *"
+        src="about:blank">
+      </iframe>
+    </div>
+  </div>
+
+</body>
+</html>

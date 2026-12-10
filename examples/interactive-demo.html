@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Genesys Composable Desktop - Interactive Demo</title>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        margin: 20px;
+        background: #f8fafc;
+        color: #1e293b;
+      }
+      .panel {
+        background: white;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 16px;
+        margin-bottom: 20px;
+      }
+      .panel h2 {
+        margin-top: 0;
+        font-size: 16px;
+        color: #0f172a;
+      }
+      .config-grid {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      .config-grid label {
+        display: block;
+        font-size: 11px;
+        font-weight: 600;
+        color: #475569;
+        margin-bottom: 4px;
+      }
+      .config-grid input, .config-grid select {
+        padding: 6px 10px;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        font-size: 12px;
+      }
+      button {
+        padding: 8px 14px;
+        background: #2563eb;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        margin-right: 6px;
+        margin-bottom: 6px;
+      }
+      button:hover {
+        background: #1d4ed8;
+      }
+      button.secondary {
+        background: #e2e8f0;
+        color: #334155;
+      }
+      button.secondary:hover {
+        background: #cbd5e1;
+      }
+      iframe {
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: white;
+        margin-top: 8px;
+        display: block;
+      }
+      .console-log {
+        background: #0f172a;
+        color: #e2e8f0;
+        padding: 12px;
+        border-radius: 6px;
+        font-family: monospace;
+        font-size: 12px;
+        height: 180px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Genesys Composable Desktop Demo</h1>
+
+    <!-- CONFIGURATION -->
+    <div class="panel">
+      <h2>1. Parametri di Configurazione</h2>
+      <div class="config-grid">
+        <div>
+          <label>Regione Genesys Cloud:</label>
+          <select id="regionSelect" onchange="updateUrls()">
+            <option value="mypurecloud.ie" selected>EMEA (Ireland) - mypurecloud.ie</option>
+            <option value="mypurecloud.com">US East - mypurecloud.com</option>
+            <option value="mypurecloud.de">EMEA (Frankfurt) - mypurecloud.de</option>
+          </select>
+        </div>
+        <div>
+          <label>Component ID:</label>
+          <input type="text" id="cfgComponentId" value="interactive-demo-001" style="width: 180px;" />
+        </div>
+        <div>
+          <label>Component Name:</label>
+          <input type="text" id="cfgComponentName" value="GENESYS_CLOUD_COMPOSABLE_DESKTOP" style="width: 260px;" />
+        </div>
+        <div>
+          <label>Interaction ID:</label>
+          <input type="text" id="cfgInteractionId" value="c4154c34-9e65-4e7e-a7e6-fa96da48284b" style="width: 280px;" />
+        </div>
+        <div>
+          <label>Locale:</label>
+          <select id="cfgLocale">
+            <option value="it">it</option>
+            <option value="en" selected>en</option>
+            <option value="de">de</option>
+            <option value="fr">fr</option>
+          </select>
+        </div>
+      </div>
+      <button class="secondary" onclick="updateUrls()">Aggiorna Frame URLs</button>
+    </div>
+
+    <!-- CONTROLS -->
+    <div class="panel">
+      <h2>2. Comandi SDK</h2>
+      <button onclick="register()">1. Register Component</button>
+      <button onclick="getStatus()">2. Get Status</button>
+      <button onclick="setLocale()">3. Set Locale</button>
+      <button onclick="setInteraction()">4. Set Interaction</button>
+    </div>
+
+    <!-- LOG TERMINAL -->
+    <div class="panel">
+      <h2>3. Console Messaggi Composable Desktop</h2>
+      <div id="demoLog" class="console-log">[DEMO] In ascolto eventi postMessage...</div>
+    </div>
+
+    <!-- BROKER & COPILOT IFRAMES -->
+    <div class="panel">
+      <h2>Broker (Genesys Composable Desktop)</h2>
+      <iframe
+        id="broker"
+        src="https://apps.mypurecloud.ie/crm-embeddable-desktop/index.html?show-broker-ui=true&mini-display-type=true"
+        width="100%"
+        height="60"
+      ></iframe>
+
+      <h2 style="margin-top: 20px;">Copilot Component</h2>
+      <iframe
+        id="copilotFrame"
+        src="https://apps.mypurecloud.ie/crm-embeddable-desktop/component.html#/copilot?size=small&scope=default"
+        width="100%"
+        height="500"
+      ></iframe>
+    </div>
+
+    <script>
+      let broker;
+
+      function logMsg(text, data) {
+        const logBox = document.getElementById("demoLog");
+        const time = new Date().toLocaleTimeString();
+        let payload = "";
+        if (data) {
+          try { payload = "\n" + JSON.stringify(data, null, 2); } catch (e) { payload = "\n" + data; }
+        }
+        logBox.textContent += `\n[${time}] ${text}${payload}`;
+        logBox.scrollTop = logBox.scrollHeight;
+        console.log(`[DEMO] ${text}`, data || "");
+      }
+
+      function updateUrls() {
+        const region = document.getElementById("regionSelect").value;
+        document.getElementById("broker").src = `https://apps.${region}/crm-embeddable-desktop/index.html?show-broker-ui=true&mini-display-type=true`;
+        document.getElementById("copilotFrame").src = `https://apps.${region}/crm-embeddable-desktop/component.html#/copilot?size=small&scope=default`;
+        logMsg(`Frame aggiornati con regione: ${region}`);
+      }
+
+      window.addEventListener("DOMContentLoaded", () => {
+        broker = document.getElementById("broker").contentWindow;
+        window.addEventListener("message", handleMessage);
+      });
+
+      function handleMessage(event) {
+        let message = event.data;
+        if (typeof message === "string") {
+          try { message = JSON.parse(message); } catch (e) { return; }
+        }
+        if (!message || typeof message !== "object") return;
+        const { type, data } = message;
+        if (!type?.startsWith("Genesys.ComposableDesktop")) return;
+
+        switch (type) {
+          case "Genesys.ComposableDesktop.REGISTRATION_RESPONSE":
+            logMsg(`Message received (${type}): Component registered successfully.`, data);
+            break;
+          case "Genesys.ComposableDesktop.STATUS_UPDATE":
+            logMsg(`Message received (${type}): Status update received.`, data);
+            break;
+          case "Genesys.ComposableDesktop.INTERACTION_UPDATE":
+            logMsg(`Message received (${type}): Interaction update received.`, data);
+            break;
+          case "Genesys.ComposableDesktop.LOCALE_UPDATE":
+            logMsg(`Message received (${type}): Locale update received.`, data);
+            break;
+          default:
+            logMsg(`Message received (${type})`, data);
+            break;
+        }
+      }
+
+      function generateId() {
+        return Math.random().toString(36).substr(2, 9);
+      }
+
+      function register() {
+        const compId = document.getElementById("cfgComponentId").value;
+        const compName = document.getElementById("cfgComponentName").value;
+        if (!compId || !compName) {
+          logMsg("⚠️ Specificare Component ID e Component Name");
+          return;
+        }
+
+        broker.postMessage(
+          {
+            type: "Genesys.ComposableDesktop.REGISTRATION_REQUEST",
+            data: {
+              componentId: compId,
+              contextId: generateId(),
+              name: compName,
+            },
+          },
+          "*"
+        );
+        logMsg("Inviato REGISTRATION_REQUEST", { componentId: compId, name: compName });
+      }
+
+      function getStatus() {
+        const compId = document.getElementById("cfgComponentId").value;
+        broker.postMessage(
+          {
+            type: "Genesys.ComposableDesktop.GET_STATUS",
+            data: { componentId: compId, contextId: generateId() },
+          },
+          "*"
+        );
+        logMsg("Inviato GET_STATUS", { componentId: compId });
+      }
+
+      function setInteraction() {
+        const compId = document.getElementById("cfgComponentId").value;
+        const interactionId = document.getElementById("cfgInteractionId").value;
+        if (!interactionId) {
+          logMsg("⚠️ Specificare un Interaction ID valido");
+          return;
+        }
+
+        broker.postMessage(
+          {
+            type: "Genesys.ComposableDesktop.SET_INTERACTION",
+            data: {
+              componentId: compId,
+              contextId: generateId(),
+              scope: "default",
+              interactionId: interactionId,
+            },
+          },
+          "*"
+        );
+        logMsg("Inviato SET_INTERACTION su scope default", { interactionId: interactionId });
+      }
+
+      function setLocale() {
+        const compId = document.getElementById("cfgComponentId").value;
+        const locale = document.getElementById("cfgLocale").value;
+
+        broker.postMessage(
+          {
+            type: "Genesys.ComposableDesktop.SET_LOCALE",
+            data: {
+              componentId: compId,
+              contextId: generateId(),
+              locale: locale,
+            },
+          },
+          "*"
+        );
+        logMsg("Inviato SET_LOCALE", { locale: locale });
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "genesys-composable-desktop-demo",
+  "version": "1.0.0",
+  "description": "Genesys Cloud Composable Desktop SDK Integration & CRM Simulation",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "genesys-cloud",
+    "composable-desktop",
+    "copilot",
+    "scripter",
+    "acw",
+    "crm-integration"
+  ],
+  "author": "Sergio Picchioni",
+  "license": "MIT"
+}
