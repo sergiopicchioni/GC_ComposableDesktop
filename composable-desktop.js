@@ -39,15 +39,35 @@
     logs: []
   };
 
-  // Elementi DOM
+  // Elementi DOM & Shared Auth
   let dom = {};
+  let gcAuth = null;
 
   // Inizializzazione al DOMContentLoaded
   document.addEventListener('DOMContentLoaded', init);
 
-  function init() {
+  async function init() {
     cacheDom();
     loadStoredConfig();
+
+    if (window.GCAuth) {
+      gcAuth = window.GCAuth.createClient({
+        appKey: 'composable',
+        defaultClientId: '3f58b8d4-f9e5-4107-a51b-84f8cc913af3',
+        defaultRegion: state.config.region || 'mypurecloud.ie'
+      });
+      const cb = await gcAuth.handleCallback();
+      if (cb.handled && cb.isPopup) return;
+      const sharedCfg = gcAuth.getConfig();
+      if (sharedCfg.region) {
+        state.config.region = sharedCfg.region;
+      }
+      const existingToken = gcAuth.getToken();
+      if (existingToken && dom.agentAuthTokenInput) {
+        dom.agentAuthTokenInput.value = existingToken;
+      }
+    }
+
     bindEvents();
     setupMessageListener();
     updateUiFromConfig();
@@ -109,6 +129,7 @@
       // Agent Presence & Status
       agentPresenceSelect: document.getElementById('agentPresenceSelect'),
       agentAuthTokenInput: document.getElementById('agentAuthTokenInput'),
+      btnOAuthLogin: document.getElementById('btnOAuthLogin'),
       btnUpdateAgentStatus: document.getElementById('btnUpdateAgentStatus'),
       btnGetAgentPresence: document.getElementById('btnGetAgentPresence'),
 
@@ -262,6 +283,20 @@
     if (dom.btnGetAgentPresence) {
       dom.btnGetAgentPresence.addEventListener('click', function () {
         fetchLiveAgentPresence();
+      });
+    }
+
+    if (dom.btnOAuthLogin) {
+      dom.btnOAuthLogin.addEventListener('click', async function () {
+        if (!gcAuth) return;
+        gcAuth.setConfig({ region: state.config.region });
+        try {
+          const token = await gcAuth.loginWithPopup();
+          if (dom.agentAuthTokenInput) dom.agentAuthTokenInput.value = token;
+          log('Auth', 'Login OAuth PKCE condiviso completato!', null, 'in');
+        } catch (err) {
+          log('Auth Error', err.message, null, 'err');
+        }
       });
     }
 
