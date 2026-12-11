@@ -65,6 +65,13 @@
       const existingToken = gcAuth.getToken();
       if (existingToken && dom.agentAuthTokenInput) {
         dom.agentAuthTokenInput.value = existingToken;
+      } else if (!existingToken && gcAuth.isInsideIframe()) {
+        gcAuth.autoLoginIfIframe().then((auto) => {
+          if (auto && auto.token && dom.agentAuthTokenInput) {
+            dom.agentAuthTokenInput.value = auto.token;
+            log('Auth', 'Auto-login OAuth PKCE condiviso completato!', null, 'in');
+          }
+        });
       }
     }
 
